@@ -13,6 +13,13 @@ const (
 	walkingCaloriesCoefficient = 0.5 // коэффициент для расчёта калорий при ходьбе
 )
 
+var (
+	errSteps    = errors.New("количество шагов должно быть больше нуля")
+	errWeight   = errors.New("вес должен быть больше нуля")
+	errHeight   = errors.New("рост должен быть больше нуля")
+	errDuration = errors.New("продолжительность должна быть больше нуля")
+)
+
 // Distance рассчитывает дистанцию в километрах.
 func Distance(steps int, height float64) float64 {
 	stepLength := height * stepLengthCoefficient
@@ -29,39 +36,40 @@ func MeanSpeed(steps int, height float64, duration time.Duration) float64 {
 
 // RunningSpentCalories рассчитывает количество потраченных калорий при беге.
 func RunningSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	switch {
-	case steps <= 0:
-		return 0, errors.New("количество шагов должно быть больше нуля")
-	case weight <= 0:
-		return 0, errors.New("вес должен быть больше нуля")
-	case height <= 0:
-		return 0, errors.New("рост должен быть больше нуля")
-	case duration <= 0:
-		return 0, errors.New("продолжительность должна быть больше нуля")
+	if err := validate(steps, weight, height, duration); err != nil {
+		return 0, err
 	}
 
 	meanSpeed := MeanSpeed(steps, height, duration)
-	durationInMinutes := duration.Minutes()
-
-	return weight * meanSpeed * durationInMinutes / minInH, nil
+	return runningCaloriesBase(weight, meanSpeed, duration), nil
 }
 
 // WalkingSpentCalories рассчитывает количество потраченных калорий при ходьбе.
 func WalkingSpentCalories(steps int, weight, height float64, duration time.Duration) (float64, error) {
-	switch {
-	case steps <= 0:
-		return 0, errors.New("количество шагов должно быть больше нуля")
-	case weight <= 0:
-		return 0, errors.New("вес должен быть больше нуля")
-	case height <= 0:
-		return 0, errors.New("рост должен быть больше нуля")
-	case duration <= 0:
-		return 0, errors.New("продолжительность должна быть больше нуля")
+	if err := validate(steps, weight, height, duration); err != nil {
+		return 0, err
 	}
 
 	meanSpeed := MeanSpeed(steps, height, duration)
-	durationInMinutes := duration.Minutes()
+	return runningCaloriesBase(weight, meanSpeed, duration) * walkingCaloriesCoefficient, nil
+}
 
-	calories := weight * meanSpeed * durationInMinutes / minInH
-	return calories * walkingCaloriesCoefficient, nil
+// validate проверяет корректность входных параметров расчёта калорий.
+func validate(steps int, weight, height float64, duration time.Duration) error {
+	switch {
+	case steps <= 0:
+		return errSteps
+	case weight <= 0:
+		return errWeight
+	case height <= 0:
+		return errHeight
+	case duration <= 0:
+		return errDuration
+	}
+	return nil
+}
+
+// runningCaloriesBase рассчитывает базовые калории: вес × скорость × минуты / 60.
+func runningCaloriesBase(weight, meanSpeed float64, duration time.Duration) float64 {
+	return weight * meanSpeed * duration.Minutes() / minInH
 }
